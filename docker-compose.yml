@@ -1,7 +1,7 @@
 services:
-  emby-proxy:
+  emby-relay:
     build: .
-    container_name: emby-proxy
+    container_name: emby-relay
     network_mode: host
     volumes:
       - ./config.yaml:/app/config.yaml

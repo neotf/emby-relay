@@ -3,9 +3,9 @@ WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN go build -o emby-proxy .
+RUN go build -o emby-relay .
 
 FROM alpine:latest
 WORKDIR /app
-COPY --from=builder /app/emby-proxy .
-CMD ["./emby-proxy"]
+COPY --from=builder /app/emby-relay .
+CMD ["./emby-relay"]
