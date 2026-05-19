@@ -1,6 +1,6 @@
 services:
   emby-relay:
-    build: .
+    image: ghcr.io/neotf/emby-relay:latest
     container_name: emby-relay
     network_mode: host
     volumes:
