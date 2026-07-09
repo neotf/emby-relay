@@ -1,3 +1,4 @@
-emby-relay.exe
+*.exe
 emby-relay
 config.yaml
+.claude/

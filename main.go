@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"strings"
 
 	"emby-relay/auth"
 	"emby-relay/config"
@@ -12,6 +13,28 @@ import (
 	"github.com/fasthttp/router"
 	"github.com/valyala/fasthttp"
 )
+
+// quietLogger drops the benign "connection serving" errors that fasthttp emits
+// when a client aborts a streaming connection mid-transfer. Media players
+// routinely open multiple probe connections per video and kill the extras
+// (seeking, re-ranging), so these writes fail with reset/aborted errors that
+// are expected and not actionable. Everything else is logged as usual.
+type quietLogger struct{}
+
+func (quietLogger) Printf(format string, args ...any) {
+	msg := fmt.Sprintf(format, args...)
+	for _, benign := range []string{
+		"forcibly closed",          // Windows: client reset
+		"aborted by the software",  // Windows: local abort
+		"connection reset by peer", // Linux/macOS
+		"broken pipe",              // Linux/macOS
+	} {
+		if strings.Contains(msg, benign) {
+			return
+		}
+	}
+	log.Print(msg)
+}
 
 func main() {
 	cfg, err := config.Load("config.yaml")
@@ -23,14 +46,14 @@ func main() {
 	h := proxy.New(cfg.Upstream, authenticator)
 
 	r := router.New()
-	r.NotFound = func(ctx *fasthttp.RequestCtx) {
-		ctx.SetStatusCode(419)
-	}
 	r.POST("/emby/Users/AuthenticateByName", h.AuthenticateByName)
+	r.NotFound = h.Proxy
+
+	server := &fasthttp.Server{
+		Handler: middleware.Log(r.Handler),
+		Logger:  quietLogger{},
+	}
 
 	log.Printf("listening on :%d", cfg.Server.Port)
-	log.Fatal(fasthttp.ListenAndServe(
-		fmt.Sprintf(":%d", cfg.Server.Port),
-		middleware.Log(r.Handler),
-	))
+	log.Fatal(server.ListenAndServe(fmt.Sprintf(":%d", cfg.Server.Port)))
 }
